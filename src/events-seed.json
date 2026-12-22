@@ -1,0 +1,242 @@
+{
+ "events": [
+  {
+   "blurb": "British Sign Language morning meet. Deaf, hearing, learning or just curious — everyone's welcome.",
+   "category": "Community",
+   "date": "2026-12-24",
+   "endTime": "11:30",
+   "id": 14,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "10:30",
+   "title": "BSL Morning meet"
+  },
+  {
+   "blurb": "Christmas Eve at ink. Time to be confirmed.",
+   "category": "Other",
+   "date": "2026-12-24",
+   "endTime": "",
+   "id": 15,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "",
+   "title": "Gaileoke"
+  },
+  {
+   "blurb": "British Sign Language morning meet. Deaf, hearing, learning or just curious — everyone's welcome.",
+   "category": "Community",
+   "date": "2026-12-31",
+   "endTime": "11:30",
+   "id": 16,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "10:30",
+   "title": "BSL Morning meet"
+  },
+  {
+   "blurb": "Doctor Who and sci-fi club session at ink.",
+   "category": "Community",
+   "date": "2027-01-02",
+   "endTime": "18:00",
+   "id": 17,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "14:00",
+   "title": "Dr Who & Sci Fi Club"
+  },
+  {
+   "blurb": "All-day open mic from two till close. Bring a song, a poem, a story — or just come and listen with a drink in hand.",
+   "category": "Open mic",
+   "date": "2027-01-03",
+   "endTime": "23:00",
+   "id": 18,
+   "isRegular": false,
+   "priceNote": "Free entry",
+   "regularNote": "",
+   "startTime": "14:00",
+   "title": "Open Mic"
+  },
+  {
+   "blurb": "British Sign Language morning meet. Deaf, hearing, learning or just curious — everyone's welcome.",
+   "category": "Community",
+   "date": "2027-01-07",
+   "endTime": "11:30",
+   "id": 19,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "10:30",
+   "title": "BSL Morning meet"
+  },
+  {
+   "blurb": "",
+   "category": "Gig",
+   "date": "2027-01-09",
+   "endTime": "20:30",
+   "id": 20,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "19:30",
+   "title": "Los sos banditos / live Latin band"
+  },
+  {
+   "blurb": "",
+   "category": "Art",
+   "date": "2027-01-12",
+   "endTime": "",
+   "id": 21,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "",
+   "title": "Art Jam"
+  },
+  {
+   "blurb": "British Sign Language morning meet. Deaf, hearing, learning or just curious — everyone's welcome.",
+   "category": "Community",
+   "date": "2027-01-14",
+   "endTime": "11:30",
+   "id": 22,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "10:30",
+   "title": "BSL Morning meet"
+  },
+  {
+   "blurb": "British Sign Language morning meet. Deaf, hearing, learning or just curious — everyone's welcome.",
+   "category": "Community",
+   "date": "2027-01-21",
+   "endTime": "11:30",
+   "id": 23,
+   "isRegular": false,
+   "priceNote": "",
+   "regularNote": "",
+   "startTime": "10:30",
+   "title": "BSL Morning meet"
+  }
+ ],
+ "regulars": [
+  {
+   "blurb": "Bring your sketchbook, paints or whatever you're working on. Tables out, music on, make stuff alongside other artists.",
+   "category": "Art",
+   "date": null,
+   "endTime": "",
+   "id": 4,
+   "isRegular": true,
+   "priceNote": "",
+   "regularNote": "Second Tuesday of the month",
+   "startTime": "",
+   "title": "Art Jam"
+  },
+  {
+   "blurb": "Our fortnightly Sunday open mic. First-timers very welcome — sign up at the bar on the day.",
+   "category": "Open mic",
+   "date": null,
+   "endTime": "",
+   "id": 5,
+   "isRegular": true,
+   "priceNote": "Free entry",
+   "regularNote": "Fortnightly Sundays",
+   "startTime": "",
+   "title": "Open Mic"
+  },
+  {
+   "blurb": "British Sign Language morning meet on Thursdays. Deaf, hearing, learning or just curious — everyone's welcome.",
+   "category": "Community",
+   "date": null,
+   "endTime": "",
+   "id": 6,
+   "isRegular": true,
+   "priceNote": "",
+   "regularNote": "Thursday mornings · 10.30–11.30am",
+   "startTime": "",
+   "title": "BSL Morning meet"
+  },
+  {
+   "blurb": "North Wales Hardcore nights at ink. — the loud end of the calendar. Watch Our Events for the next date.",
+   "category": "Hardcore",
+   "date": null,
+   "endTime": "",
+   "id": 7,
+   "isRegular": true,
+   "priceNote": "",
+   "regularNote": "Regular hardcore nights",
+   "startTime": "",
+   "title": "Hardcore with NWHC"
+  },
+  {
+   "blurb": "Low lights, good drinks and live jazz in the lounge. The mellow counterweight to hardcore night.",
+   "category": "Jazz",
+   "date": null,
+   "endTime": "",
+   "id": 8,
+   "isRegular": true,
+   "priceNote": "",
+   "regularNote": "Regular lounge sessions",
+   "startTime": "",
+   "title": "Jazz Lounge"
+  },
+  {
+   "blurb": "Local makers, artists and traders take over the space. Prints, zines, crafts and one-off bits you won't find elsewhere.",
+   "category": "Market",
+   "date": null,
+   "endTime": "",
+   "id": 9,
+   "isRegular": true,
+   "priceNote": "",
+   "regularNote": "Regular market days",
+   "startTime": "",
+   "title": "Micro Market"
+  }
+ ],
+ "hours": [
+  {
+   "close": "23:00",
+   "closed": true,
+   "day": "Monday",
+   "open": "09:00"
+  },
+  {
+   "close": "23:00",
+   "closed": false,
+   "day": "Tuesday",
+   "open": "09:00"
+  },
+  {
+   "close": "23:00",
+   "closed": false,
+   "day": "Wednesday",
+   "open": "09:00"
+  },
+  {
+   "close": "23:00",
+   "closed": false,
+   "day": "Thursday",
+   "open": "09:00"
+  },
+  {
+   "close": "00:00",
+   "closed": false,
+   "day": "Friday",
+   "open": "09:00"
+  },
+  {
+   "close": "00:00",
+   "closed": false,
+   "day": "Saturday",
+   "open": "09:00"
+  },
+  {
+   "close": "23:00",
+   "closed": false,
+   "day": "Sunday",
+   "open": "13:00"
+  }
+ ]
+}

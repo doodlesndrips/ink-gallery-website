@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Staff | ink.</title>
+<link rel="icon" href="/ink-logo.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+</head><body>
+<header class="site-head"><div class="wrap head-in">
+<a class="brand" href="/" aria-label="ink. home"><img src="/ink-logo.png" alt="" class="brand-logo"><span class="brand-word">ink.</span></a>
+<span class="pill pill-dark">Staff</span>
+</div></header>
+<main class="staff-wrap">
+<h1>Staff area</h1>
+<div id="auth-box"></div>
+<div id="staff-app" hidden>
+<nav class="staff-tabs" id="tabs">
+<button data-tab="bookings" class="on">Bookings</button>
+<button data-tab="enquiries">Enquiries</button>
+<button data-tab="events">Our Events &amp; Hours</button>
+<button data-tab="directory">Events Directory &amp; Ads</button>
+<button data-tab="patrons">Patrons &amp; Stripe</button>
+<button data-tab="loyalty">Loyalty &amp; Coffee</button>
+<button data-tab="account">PIN</button>
+</nav>
+<div id="tab-body"></div>
+</div>
+</main>
+<script>
+(function(){
+  var token = localStorage.getItem('ink_staff_token') || '';
+  var data = null;
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function api(path, body){
+    var opts = { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', 'x-staff-token': token } };
+    if (body) opts.body = JSON.stringify(body);
+    return fetch(path, opts).then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error || 'Request failed'); return j; }); });
+  }
+  var authBox = document.getElementById('auth-box'), app = document.getElementById('staff-app'), body = document.getElementById('tab-body');
+
+  function showAuth(){
+    app.hidden = true;
+    fetch('/api/staff/status').then(function(r){ return r.json(); }).then(function(st){
+      if (!st.pinSet){
+        authBox.innerHTML = '<div class="card"><h2>Set the staff PIN</h2><p>First use: Rob sets the staff PIN here. There is no default PIN. Keep it off chat and messages.</p>' +
+          '<form id="pin-form" class="form"><label>New staff PIN <input name="pin" type="password" required></label><button class="btn btn-pink" type="submit">Set PIN &amp; unlock</button></form><p id="auth-err" class="small"></p></div>';
+        document.getElementById('pin-form').addEventListener('submit', function(ev){ ev.preventDefault();
+          var pin = new FormData(ev.target).get('pin');
+          fetch('/api/staff/set-pin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: pin }) })
+            .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error); token = j.token; localStorage.setItem('ink_staff_token', token); unlock(); }); })
+            .catch(function(e){ document.getElementById('auth-err').textContent = e.message; });
+        });
+      } else {
+        authBox.innerHTML = '<div class="card"><h2>Staff login</h2>' +
+          '<form id="pin-form" class="form"><label>Staff PIN <input name="pin" type="password" required></label><button class="btn btn-pink" type="submit">Unlock</button></form><p id="auth-err" class="small"></p></div>';
+        document.getElementById('pin-form').addEventListener('submit', function(ev){ ev.preventDefault();
+          var pin = new FormData(ev.target).get('pin');
+          fetch('/api/staff/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ pin: pin }) })
+            .then(function(r){ return r.json().then(function(j){ if (!r.ok) throw new Error(j.error); token = j.token; localStorage.setItem('ink_staff_token', token); unlock(); }); })
+            .catch(function(e){ document.getElementById('auth-err').textContent = e.message; });
+        });
+      }
+    });
+  }
+  function unlock(){
+    authBox.innerHTML = '<p class="small">Unlocked. <a href="#" id="lock">Lock</a></p>';
+    document.getElementById('lock').addEventListener('click', function(ev){ ev.preventDefault(); token = ''; localStorage.removeItem('ink_staff_token'); showAuth(); });
+    app.hidden = false;
+    load('bookings');
+  }
+  function load(tab){
+    api('/api/staff/data').then(function(d){ data = d; render(tab); }).catch(function(){ showAuth(); });
+  }
+  document.getElementById('tabs').addEventListener('click', function(ev){
+    var b = ev.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#tabs button').forEach(function(x){ x.classList.toggle('on', x === b); });
+    render(b.dataset.tab);
+  });
+  function table(headers, rows){ return '<div style="overflow-x:auto"><table class="staff-table"><tr>' + headers.map(function(h){ return '<th>' + h + '</th>'; }).join('') + '</tr>' + rows.join('') + '</table></div>'; }
+  function render(tab){
+    if (!data) return;
+    if (tab === 'bookings'){
+      body.innerHTML = '<h2>Table bookings</h2>' + (data.bookings.length ? table(['When', 'Who', 'Party', 'Status', ''],
+        data.bookings.map(function(b){ return '<tr><td>' + esc(b.date) + ' ' + esc(b.time) + '</td><td><strong>' + esc(b.name) + '</strong><br>' + esc(b.phone) + (b.notes ? '<br>' + esc(b.notes) : '') + (b.marketing && b.email ? '<br>Marketing: ' + esc(b.email) : '') + '</td><td>' + esc(b.people) + ' · ' + esc(b.area) + '</td><td>' + esc(b.status) + '</td><td>' +
+          ['confirmed', 'declined', 'new'].filter(function(s){ return s !== b.status; }).map(function(s){ return '<button data-book="' + b.id + '" data-status="' + s + '">' + s + '</button>'; }).join(' ') + '</td></tr>'; })) : '<p>No bookings yet.</p>') +
+        (data.marketingList.length ? '<h3>Marketing opt-ins</h3><p>' + data.marketingList.map(esc).join(', ') + '</p>' : '');
+      body.querySelectorAll('[data-book]').forEach(function(btn){ btn.addEventListener('click', function(){ api('/api/staff/booking', { id: btn.dataset.book, status: btn.dataset.status }).then(function(){ load('bookings'); }); }); });
+    }
+    if (tab === 'enquiries'){
+      body.innerHTML = '<h2>Enquiries</h2>' + (data.enquiries.length ? table(['Kind', 'Who', 'Message', 'Status', ''],
+        data.enquiries.map(function(e){ return '<tr><td>' + esc(e.kind) + '</td><td><strong>' + esc(e.name) + '</strong><br>' + esc(e.contact) + '</td><td>' + esc(e.message) + '</td><td>' + esc(e.status) + '</td><td><button data-enq="' + e.id + '" data-status="' + (e.status === 'done' ? 'new' : 'done') + '">' + (e.status === 'done' ? 'reopen' : 'mark done') + '</button></td></tr>'; })) : '<p>No enquiries yet.</p>');
+      body.querySelectorAll('[data-enq]').forEach(function(btn){ btn.addEventListener('click', function(){ api('/api/staff/enquiry', { id: btn.dataset.enq, status: btn.dataset.status }).then(function(){ load('enquiries'); }); }); });
+    }
+    if (tab === 'events'){
+      body.innerHTML = '<h2>Our Events</h2>' + table(['Date', 'Title', 'Type', ''],
+        data.events.map(function(e){ return '<tr><td>' + esc(e.date) + '</td><td>' + esc(e.title) + '</td><td>' + esc(e.category) + '</td><td><button data-del-ev="' + e.id + '">delete</button></td></tr>'; })) +
+        '<form id="ev-form" class="staff-form"><h3>Add an event</h3>' +
+        '<label>Title <input name="title" required></label><label>Date <input name="date" type="date" required></label>' +
+        '<label>Category <input name="category" value="Gig"></label><label>Start time <input name="startTime" type="time"></label><label>End time <input name="endTime" type="time"></label>' +
+        '<label>Price note <input name="priceNote" placeholder="Free entry"></label><label>Blurb <textarea name="blurb" rows="3"></textarea></label>' +
+        '<button class="btn btn-pink" type="submit">Add event</button></form>' +
+        '<h2>Regulars</h2><p>' + data.regulars.map(function(r){ return esc(r.title) + ' (' + esc(r.regularNote) + ')'; }).join(' · ') + '</p>' +
+        '<h2>Opening hours</h2><form id="hours-form" class="staff-form">' +
+        data.hours.map(function(h, i){ return '<label>' + esc(h.day) + ' — open <input name="open' + i + '" type="time" value="' + esc(h.open) + '"> close <input name="close' + i + '" type="time" value="' + esc(h.close) + '"> closed <input name="closed' + i + '" type="checkbox"' + (h.closed ? ' checked' : '') + '></label>'; }).join('') +
+        '<button class="btn btn-pink" type="submit">Save hours</button></form>';
+      body.querySelectorAll('[data-del-ev]').forEach(function(btn){ btn.addEventListener('click', function(){ api('/api/staff/event', { id: Number(btn.dataset.delEv), delete: true }).then(function(){ load('events'); }); }); });
+      document.getElementById('ev-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        api('/api/staff/event', { title: fd.get('title'), date: fd.get('date'), category: fd.get('category'), startTime: fd.get('startTime'), endTime: fd.get('endTime'), priceNote: fd.get('priceNote'), blurb: fd.get('blurb') }).then(function(){ load('events'); }); });
+      document.getElementById('hours-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        var hours = data.hours.map(function(h, i){ return { day: h.day, open: fd.get('open' + i), close: fd.get('close' + i), closed: !!fd.get('closed' + i) }; });
+        api('/api/staff/hours', { hours: hours }).then(function(){ load('events'); }); });
+    }
+    if (tab === 'directory'){
+      var a = data.ads;
+      body.innerHTML = '<h2>Events Directory</h2><p>' + data.directory.length + ' listings · Updated ' + esc(data.directoryUpdatedAt) + '</p>' +
+        '<p><button class="btn btn-dark" id="refresh-dir">Refresh now (pull from What\'s On UK)</button> <span id="refresh-msg" class="small"></span></p>' +
+        '<form id="dir-form" class="staff-form"><h3>Add / edit a listing</h3><input type="hidden" name="id">' +
+        '<label>Name <input name="name" required></label><label>Date <input name="eventDate" type="date" required></label><label>Time <input name="eventTime" type="time"></label>' +
+        '<label>Venue <input name="venue"></label><label>Area / town <input name="area"></label><label>Address <input name="address"></label>' +
+        '<label>Category <input name="category" value="Gig"></label><label>Note (price etc.) <input name="note"></label><label>Phone <input name="phone"></label>' +
+        '<label>Tickets / info URL <input name="websiteUrl"></label><label>Image URL (licensed photos only — never AI) <input name="imageUrl"></label><label>Image credit <input name="imageCredit"></label>' +
+        '<label>Featured <input name="featured" type="checkbox"></label><label>Blurb <textarea name="blurb" rows="3"></textarea></label>' +
+        '<button class="btn btn-pink" type="submit">Save listing</button></form>' +
+        table(['Date', 'Name', 'Where', ''], data.directory.slice(0, 300).map(function(l){ return '<tr><td>' + esc(l.eventDate) + '</td><td>' + esc(l.name) + '</td><td>' + esc(l.venue) + ', ' + esc(l.area) + '</td><td><button data-del-dir="' + l.id + '">delete</button></td></tr>'; })) +
+        '<h2>AdSense — directory ad slots</h2><form id="ads-form" class="staff-form">' +
+        '<label>Ad slots on <input name="enabled" type="checkbox"' + (a.enabled ? ' checked' : '') + '></label>' +
+        '<label>Publisher ID <input name="clientId" value="' + esc(a.clientId) + '" placeholder="ca-pub-…"></label>' +
+        '<label>Ad slot ID <input name="slotId" value="' + esc(a.slotId) + '"></label>' +
+        '<p class="small">With slots on and both IDs saved, real AdSense units run after every fourth directory listing (after cookie consent). Without IDs the slots show as labelled placeholders. Auto Ads stay off — manual units only.</p>' +
+        '<button class="btn btn-pink" type="submit">Save ad settings</button></form>';
+      document.getElementById('refresh-dir').addEventListener('click', function(){
+        document.getElementById('refresh-msg').textContent = 'Pulling…';
+        api('/api/staff/refresh-directory', {}).then(function(r){ document.getElementById('refresh-msg').textContent = 'Done — ' + r.total + ' listings.'; load('directory'); })
+          .catch(function(e){ document.getElementById('refresh-msg').textContent = e.message; });
+      });
+      body.querySelectorAll('[data-del-dir]').forEach(function(btn){ btn.addEventListener('click', function(){ api('/api/staff/directory', { id: Number(btn.dataset.delDir), delete: true }).then(function(){ load('directory'); }); }); });
+      document.getElementById('dir-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        var o = {}; fd.forEach(function(v, k){ o[k] = v; }); o.featured = !!fd.get('featured'); if (o.id) o.id = Number(o.id);
+        api('/api/staff/directory', o).then(function(){ load('directory'); }); });
+      document.getElementById('ads-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        api('/api/staff/ads', { enabled: !!fd.get('enabled'), clientId: fd.get('clientId'), slotId: fd.get('slotId') }).then(function(){ load('directory'); }); });
+    }
+    if (tab === 'patrons'){
+      var s = data.stripe;
+      body.innerHTML = '<h2>Patrons &amp; Stripe</h2><p>Monthly recurring revenue: <strong>£' + data.patronSubscriptions.filter(function(x){ return x.status === 'active'; }).reduce(function(sum, x){ return sum + (x.amount || 0); }, 0) + '/month</strong> from ' + data.patronSubscriptions.filter(function(x){ return x.status === 'active'; }).length + ' active patrons.</p>' +
+        (data.patronSubscriptions.length ? table(['Patron', 'Tier', 'Status', 'Stripe IDs'],
+          data.patronSubscriptions.map(function(x){ return '<tr><td>' + esc(x.name) + '<br>' + esc(x.email) + '</td><td>£' + esc(x.amount) + '/mo</td><td>' + esc(x.status) + (x.mode === 'test' ? ' (test)' : '') + '</td><td class="small">' + esc(x.stripeCustomerId || '') + '<br>' + esc(x.stripeSubscriptionId || '') + '</td></tr>'; })) : '<p>No patron subscriptions yet.</p>') +
+        '<form id="stripe-form" class="staff-form"><h3>Stripe settings</h3>' +
+        '<label>Payments enabled <input name="enabled" type="checkbox"' + (s.enabled ? ' checked' : '') + '></label>' +
+        '<label>Mode <select name="mode"><option value="test"' + (s.mode !== 'live' ? ' selected' : '') + '>test</option><option value="live"' + (s.mode === 'live' ? ' selected' : '') + '>live</option></select></label>' +
+        '<label>Publishable key <input name="publishableKey" value="' + esc(s.publishableKey) + '" placeholder="pk_test_… / pk_live_…"></label>' +
+        '<label>Supporter (£2) Payment Link <input name="supporterLink" value="' + esc(s.supporterLink) + '" placeholder="https://buy.stripe.com/…"></label>' +
+        '<label>Regular (£10) Payment Link <input name="regularLink" value="' + esc(s.regularLink) + '" placeholder="https://buy.stripe.com/…"></label>' +
+        '<label>VIP (£50) Payment Link <input name="vipLink" value="' + esc(s.vipLink) + '" placeholder="https://buy.stripe.com/…"></label>' +
+        '<label>Customer Portal link <input name="portalLink" value="' + esc(s.portalLink) + '" placeholder="https://billing.stripe.com/…"></label>' +
+        '<p class="small">Go-live: Rob creates the live Stripe account and the three monthly Payment Links in the Stripe Dashboard, then pastes the links here. Until then the site runs in test mode and no real money moves.</p>' +
+        '<button class="btn btn-pink" type="submit">Save Stripe settings</button></form>';
+      document.getElementById('stripe-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        api('/api/staff/stripe', { enabled: !!fd.get('enabled'), mode: fd.get('mode'), publishableKey: fd.get('publishableKey'), supporterLink: fd.get('supporterLink'), regularLink: fd.get('regularLink'), vipLink: fd.get('vipLink'), portalLink: fd.get('portalLink') }).then(function(){ load('patrons'); }); });
+    }
+    if (tab === 'loyalty'){
+      body.innerHTML = '<h2>Loyalty stamps</h2><form id="stamp-form" class="staff-form">' +
+        '<label>Member code <input name="code" placeholder="INK-XXXXXX" required></label>' +
+        '<p><button class="btn btn-pink" name="op" value="stamp" type="submit">Add stamp</button> <button class="btn btn-dark" name="op" value="redeem" type="submit">Redeem free drink (6 stamps)</button></p>' +
+        '<p id="stamp-msg" class="small"></p></form>' +
+        '<h2>Redeem a coffee voucher</h2><form id="coffee-form" class="staff-form">' +
+        '<label>Voucher code <input name="code" placeholder="COF-XXXXXX" required></label>' +
+        '<button class="btn btn-pink" type="submit">Redeem coffee</button><p id="coffee-msg" class="small"></p></form>' +
+        '<h2>Members</h2>' + (data.loyaltyMembers.length ? table(['Code', 'Name', 'Stamps', 'Free drinks'],
+          data.loyaltyMembers.map(function(m){ return '<tr><td>' + esc(m.code) + '</td><td>' + esc(m.name) + '</td><td>' + m.stamps + '</td><td>' + m.freeDrinks + '</td></tr>'; })) : '<p>No members yet.</p>');
+      var stampOp = 'stamp';
+      body.querySelectorAll('#stamp-form button').forEach(function(b){ b.addEventListener('click', function(){ stampOp = b.value; }); });
+      document.getElementById('stamp-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        api('/api/staff/stamp', { code: fd.get('code'), op: stampOp }).then(function(r){ document.getElementById('stamp-msg').textContent = r.member.name + ': ' + r.member.stamps + ' stamps, ' + r.member.freeDrinks + ' free drinks claimed.'; load('loyalty'); })
+          .catch(function(e){ document.getElementById('stamp-msg').textContent = e.message; }); });
+      document.getElementById('coffee-form').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        api('/api/staff/redeem-coffee', { code: fd.get('code') }).then(function(r){ document.getElementById('coffee-msg').textContent = r.message; })
+          .catch(function(e){ document.getElementById('coffee-msg').textContent = e.message; }); });
+    }
+    if (tab === 'account'){
+      body.innerHTML = '<h2>Change staff PIN</h2><form id="pin-change" class="staff-form">' +
+        '<label>Current PIN <input name="currentPin" type="password" required></label><label>New PIN <input name="newPin" type="password" required></label>' +
+        '<button class="btn btn-pink" type="submit">Change PIN</button><p id="pin-msg" class="small"></p></form>';
+      document.getElementById('pin-change').addEventListener('submit', function(ev){ ev.preventDefault(); var fd = new FormData(ev.target);
+        api('/api/staff/change-pin', { currentPin: fd.get('currentPin'), newPin: fd.get('newPin') }).then(function(){ document.getElementById('pin-msg').textContent = 'PIN changed.'; })
+          .catch(function(e){ document.getElementById('pin-msg').textContent = e.message; }); });
+    }
+  }
+  if (token) unlock(); else showAuth();
+})();
+</script>
+</body></html>

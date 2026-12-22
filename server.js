@@ -233,10 +233,10 @@ ${robots ? `<meta name="robots" content="${esc(robots)}">` : ''}
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:type" content="website"><meta property="og:url" content="${BASE}${esc(p)}">
 <meta property="og:image" content="${OG_IMAGE}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="ink. Art Gallery & Lounge, Colwyn Bay">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${OG_IMAGE}">
-<meta name="theme-color" content="#17131a">
+<meta name="theme-color" content="#ff2e88">
 <link rel="icon" href="/ink-logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Caveat:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Archivo+Black&family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">${adsenseHead}${gaHead}
 ${lds.map(ld => `<script type="application/ld+json">${JSON.stringify(ld)}</script>`).join('\n')}
 </head><body>
@@ -244,8 +244,10 @@ ${lds.map(ld => `<script type="application/ld+json">${JSON.stringify(ld)}</scrip
 <header class="site-head"><div class="wrap head-in">
 <a class="brand" href="/" aria-label="ink. Art Gallery & Lounge — home"><img src="/ink-logo.png" alt="ink. Art Gallery & Lounge" class="brand-logo"><span class="brand-word">ink.</span></a>
 <nav class="main-nav" aria-label="Main">${NAV.map(([label, href]) => `<a href="${href}"${p === href ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>
-<a class="btn btn-yellow head-cta" href="${VENUE.graffUrl}">Graff Caff ↗</a>
-</div></header>
+<a class="btn btn-dark head-cta" href="${VENUE.graffUrl}">Graff Caff ↗</a>
+</div>
+<nav class="head-pills wrap" aria-label="More pages">${[['Our Events', '/events'], ['Events Directory', '/directory'], ['Gallery', '/gallery'], ['Patron', '/patrons'], ['Loyalty', '/loyalty']].map(([label, href]) => `<a href="${href}"${p === href ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>
+</header>
 <main id="main">${body}</main>
 <footer class="site-foot"><div class="wrap foot-grid">
 <div class="foot-col">
@@ -280,9 +282,11 @@ function hoursBlock(hours){
 <table class="hours">${hours.map(h => `<tr${h.day === todayName ? ' class="today"' : ''}><th>${esc(h.day.slice(0, 3))}</th><td>${esc(fmtHoursRow(h))}${h.day === todayName ? ' <span class="today-tag">today</span>' : ''}</td></tr>`).join('')}</table>
 <p>${esc(VENUE.address)}<br><a href="${VENUE.phoneHref}">${esc(VENUE.phoneDisplay)}</a></p></aside>`;
 }
+const CAT_BADGE = { 'Gig': 'db-pink', 'Hardcore': 'db-ink', 'Open mic': 'db-cyan', 'Art': 'db-yellow', 'Community': 'db-cyan', 'Jazz': 'db-violet', 'Market': 'db-yellow', 'Other': 'db-yellow' };
+function catBadge(cat){ return CAT_BADGE[cat] || 'db-pink'; }
 function ownEventCard(e){
   const d = new Date(e.date + 'T12:00:00Z');
-  return `<article class="ev-card"><div class="date-badge"><span class="dow">${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span><span class="dnum">${d.getUTCDate()}</span><span class="dmon">${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</span></div>
+  return `<article class="ev-card"><div class="date-badge ${catBadge(e.category)}"><span class="dow">${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span><span class="dnum">${d.getUTCDate()}</span><span class="dmon">${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</span></div>
 <div class="ev-main"><h3>${esc(e.title)}</h3>
 <p class="ev-meta"><span class="pill">${esc(e.category)}</span>${e.priceNote ? ` <span class="price">${esc(e.priceNote)}</span>` : ''}</p>
 <p class="ev-meta">${esc(fmtDate(e.date))}${e.startTime ? ` · ${fmtTime(e.startTime)}${e.endTime ? '–' + fmtTime(e.endTime) : ''}` : ''}</p>
@@ -301,7 +305,7 @@ function instagramSection(ig){
 }
 function dirCard(l, req, idx){
   const d = new Date(l.eventDate + 'T12:00:00Z');
-  return `<article class="ev-card dir-card"><div class="date-badge"><span class="dow">${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span><span class="dnum">${d.getUTCDate()}</span><span class="dmon">${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</span></div>
+  return `<article class="ev-card dir-card"><div class="date-badge ${catBadge(l.category)}"><span class="dow">${d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' })}</span><span class="dnum">${d.getUTCDate()}</span><span class="dmon">${d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' })}</span></div>
 <div class="ev-main"><h3><a href="${dirPath(l)}">${esc(l.name)}</a>${l.featured ? ' <span class="pill pill-pink">Featured</span>' : ''}</h3>
 <p class="ev-meta"><span class="pill">${esc(l.category)}</span> ${esc(l.venue || '')}${l.area ? `, ${esc(l.area)}` : ''}</p>
 <p class="ev-meta">${esc(fmtDate(l.eventDate))}${l.eventTime ? ` · ${fmtTime(l.eventTime)}` : ''}${l.note ? ` · ${esc(l.note)}` : ''}</p>
@@ -316,22 +320,25 @@ function homePage(req, res){
   const ups = upcomingEvents();
   const st = openStatus(state.hours);
   const body = `<section class="hero"><div class="wrap hero-in">
-<div class="hero-badges"><span class="pill pill-dark">Colwyn Bay · North Wales</span> <span class="pill ${st.open ? 'pill-cyan' : 'pill-dark'}">● ${esc(st.label)}</span></div>
-<img src="/ink-logo.png" alt="ink. Art Gallery & Lounge" class="hero-logo">
+<div class="hero-copy">
+<div class="hero-badges"><span class="pill">Colwyn Bay · North Wales</span> <span class="pill pill-white">● ${esc(st.label)}</span></div>
+<h1 class="hero-title"><img src="/ink-logo.png" alt="" aria-hidden="true" class="hero-logo hero-logo-m"><span class="sr-only">ink. Art Gallery &amp; Lounge</span></h1>
 <p class="scrawl hero-scrawl">art gallery &amp; lounge</p>
 <p class="hero-text">Gigs, hardcore, jazz, open mics and art on every wall — a lounge bar with a gallery's heart at 7 Abergele Road.</p>
-<p class="hero-btns"><a class="btn btn-pink" href="/events">Our Events →</a> <a class="btn btn-dark" href="/book">Book a table</a> <a class="btn btn-yellow" href="${VENUE.graffUrl}">Order Graff Caff</a></p>
+<p class="hero-btns"><a class="btn btn-dark" href="/events">Our Events →</a> <a class="btn btn-white" href="/book">Book a table</a> <a class="btn btn-yellow" href="${VENUE.graffUrl}">Order Graff Caff</a></p>
+</div>
+<img src="/ink-logo.png" alt="" aria-hidden="true" class="hero-logo hero-logo-d">
 </div></section>
 <section class="wrap section home-grid"><div>
 <div class="sec-head"><div><h2>Coming up</h2><p class="scrawl">next through the doors</p></div></div>
 ${ups.length ? ups.slice(0, 4).map(ownEventCard).join('') : '<p>Dates are being pinned up — check Our Events for the regulars.</p>'}
 <p><a class="btn btn-pink" href="/events">All our events →</a></p>
 </div>${hoursBlock(state.hours)}</section>
-<section class="wrap section"><div class="banner graff-banner"><p class="scrawl">hungry?</p><h2>Order from The Graff Caff</h2>
+<section class="graff-band"><div class="wrap section"><p class="scrawl">hungry?</p><h2>Order from The Graff Caff</h2>
 <p>Our sister street-food spot has its own ordering app — collection and delivery, pay on collection or delivery.</p>
-<p><a class="btn btn-yellow" href="${VENUE.graffUrl}">Order food →</a></p></div></section>
-<section class="wrap section"><div class="sec-head"><div><h2>The regulars</h2><p class="scrawl">same time, same walls</p></div></div>
-<div class="regulars">${state.regulars.map(r => `<a class="reg-pill" href="/events"><strong>${esc(r.title)}</strong><span>${esc(r.regularNote)}</span></a>`).join('')}</div></section>
+<p><a class="btn btn-dark" href="${VENUE.graffUrl}">Order food →</a></p></div></section>
+<section class="regulars-band"><div class="wrap section"><div class="sec-head"><div><h2>The regulars</h2><p class="scrawl">same time, same walls</p></div></div>
+<div class="regulars">${state.regulars.map(r => `<a class="reg-pill" href="/events"><strong>${esc(r.title)}</strong><span>${esc(r.regularNote)}</span></a>`).join('')}</div></div></section>
 <section class="wrap section two-col">
 <div class="banner"><span class="pill pill-cyan">Loyalty</span><h2>Six stamps, free drink</h2>
 <p>Your stamp card lives on your phone. Show your code at the bar, collect stamps, drink the sixth on us.</p>

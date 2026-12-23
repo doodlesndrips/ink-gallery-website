@@ -179,6 +179,60 @@ async function main(){
     /* the app writes data.json next to server.js in local mode — remove the test one */
     try { fs.unlinkSync(path.join(__dirname, '..', 'data.json')); } catch(e){}
   }
+
+  /* ---- phase 2: live-data fixes against an "old" persisted state.
+     Each boot writes a crafted data.json first (a state document from
+     before the image tiles / ads switch), boots on the same port, checks
+     the rendered pages, then removes the file again. ---- */
+  const appRoot = path.join(__dirname, '..');
+  const dataFile = path.join(appRoot, 'data.json');
+  const get2 = async (p, headers) => { const r = await fetch(BASE + p, { headers }); return { status: r.status, text: await r.text() }; };
+  const bootWith = async (extraEnv, stored) => {
+    fs.writeFileSync(dataFile, JSON.stringify(stored));
+    const e = { ...process.env, PORT: String(PORT), PUBLIC_BASE_URL: BASE, SESSION_SECRET: 'test-secret', IMPORT_TOKEN: 'test-import-token', DIRECTORY_AUTO_REFRESH: '0', ...extraEnv };
+    delete e.DATABASE_URL;
+    if (!('ADS_ENABLED' in extraEnv)) delete e.ADS_ENABLED;
+    const s = spawn('node', ['server.js'], { cwd: appRoot, env: e, stdio: ['ignore', 'pipe', 'pipe'] });
+    s.stderr.on('data', d => process.stderr.write('[server2] ' + d));
+    let ok = false;
+    for (let i = 0; i < 50 && !ok; i++){
+      try { const r = await fetch(BASE + '/healthz'); ok = r.ok; } catch(err){ await new Promise(r => setTimeout(r, 200)); }
+    }
+    return { srv: s, up: ok };
+  };
+  const killAndClean = async s => { s.kill(); await new Promise(r => setTimeout(r, 300)); try { fs.unlinkSync(dataFile); } catch(e){} };
+  const oldState = () => {
+    const eventsSeed = JSON.parse(fs.readFileSync(path.join(appRoot, 'src', 'events-seed.json'), 'utf8'));
+    const directorySeed = JSON.parse(fs.readFileSync(path.join(appRoot, 'src', 'directory-seed.json'), 'utf8'));
+    const igSeed = JSON.parse(fs.readFileSync(path.join(appRoot, 'src', 'instagram-seed.json'), 'utf8'));
+    const oldIg = JSON.parse(JSON.stringify(igSeed));
+    for (const p of oldIg.posts) delete p.image;                    /* pre-tiles stored posts: no image fields */
+    oldIg.posts[2].permalink = oldIg.posts[2].permalink + 'embed/'; /* one in the old /embed/ permalink form */
+    return { events: eventsSeed.events, regulars: eventsSeed.regulars, hours: eventsSeed.hours,
+      directory: directorySeed, directoryUpdatedAt: '22 December 2026', merch: [], instagram: oldIg,
+      enquiries: [], bookings: [], loyaltyMembers: [], stampLog: [], patronSubscriptions: [], coffeeVouchers: [],
+      settings: { staffPinHash: '', stripe: { enabled: false, mode: 'test', publishableKey: '', supporterLink: '', regularLink: '', vipLink: '', portalLink: '' },
+        ads: { enabled: false, clientId: 'ca-pub-5391260860854460', slotId: '' } } };
+  };
+
+  await new Promise(r => setTimeout(r, 500)); /* let the phase-1 server release the port */
+  let b = await bootWith({}, oldState());
+  check('phase 2 boots with an old persisted state', b.up);
+  let r2 = await get2('/');
+  check('stored post without image field renders an image tile after seed backfill', r2.text.includes('class="ig-tile"') && r2.text.includes('src="/ig/ig-1.jpg"') && r2.text.includes('src="/ig/ig-8.jpg"'));
+  check('backfill matches a stored /embed/ permalink to its seed image', r2.text.includes('src="/ig/ig-3.jpg"'));
+  await killAndClean(b.srv);
+
+  b = await bootWith({ ADS_ENABLED: 'true' }, oldState());
+  r2 = await get2('/directory', { cookie: 'ink_consent=accepted' });
+  check('ADS_ENABLED=true env wins over stored ads.enabled=false (fallback slot renders)', r2.text.includes('class="adsbygoogle"') && r2.text.includes('data-ad-slot="9314094562"'));
+  await killAndClean(b.srv);
+
+  b = await bootWith({}, oldState());
+  r2 = await get2('/directory', { cookie: 'ink_consent=accepted' });
+  check('ADS_ENABLED absent + stored ads.enabled=false renders no ad unit', !r2.text.includes('class="adsbygoogle"'));
+  await killAndClean(b.srv);
+
   console.log(failures ? `\n${failures} FAILURES` : '\nALL PASS');
   process.exit(failures ? 1 : 0);
 }

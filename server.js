@@ -17,13 +17,15 @@ const SESSION_SECRET = process.env.SESSION_SECRET || 'dev-only-secret-change-me'
 const IMPORT_TOKEN = process.env.IMPORT_TOKEN || '';
 /* AdSense: publisher ca-pub-5391260860854460. ADS_ENABLED=false hides every
    slot site-wide (nothing rendered, script never loads) until Rob confirms
-   the account status and flips it on. Staff → Events Directory & Ads holds
-   the same settings (enabled / publisher ID / slot ID) and wins over env.
-   Slot ID resolution mirrors the publisher ID: staff setting first, then
-   ADSENSE_SLOT_ID, then a code-level fallback to the account's existing
-   directory/What's On display unit (9314094562) — so ads switched on with
-   no slot saved still render, and clearing the staff field falls back
-   instead of silently breaking the slots. */
+   the account status and flips it on. For `enabled`, the ADS_ENABLED env
+   var wins whenever it is set (the stored staff setting only applies when
+   the env var is absent) — a state document persisted earlier must not
+   override the host-level switch. Publisher and slot IDs resolve the other
+   way: staff setting first (Staff → Events Directory & Ads), then env
+   (ADSENSE_CLIENT_ID / ADSENSE_SLOT_ID), then a code-level fallback to the
+   account's existing directory/What's On display unit (9314094562) — so
+   ads switched on with no slot saved still render, and clearing the staff
+   field falls back instead of silently breaking the slots. */
 const ADSENSE_ENV = (process.env.ADSENSE_CLIENT_ID || 'ca-pub-5391260860854460').trim();
 const ADSENSE_SLOT_ENV = (process.env.ADSENSE_SLOT_ID || '').trim();
 const ADSENSE_SLOT_FALLBACK = '9314094562';
@@ -79,17 +81,37 @@ function seedState(){
     }
   };
 }
+/* Instagram image backfill: a state document persisted before the image
+   tiles shipped holds posts with no `image` field, and the stored document
+   wins over the seed, so the homepage would keep rendering text-only
+   cards. On load, copy the `image` from the seed post with the same
+   permalink into any stored post that lacks one (an old stored permalink
+   may carry a trailing "/embed/", so both sides are normalised before
+   comparing). No other stored field is touched and no posts are added or
+   removed; the merge lives in the in-memory state and persists on the
+   next state save. */
+const normIgPermalink = u => String(u || '').trim().replace(/\/embed\/?$/, '').replace(/\/+$/, '');
+function backfillInstagramImages(doc){
+  try {
+    const posts = doc && doc.instagram && doc.instagram.posts;
+    if (!Array.isArray(posts) || !posts.some(p => p && !p.image)) return;
+    const igSeed = JSON.parse(fs.readFileSync(path.join(__dirname, 'src', 'instagram-seed.json'), 'utf8'));
+    const byPermalink = new Map();
+    for (const sp of igSeed.posts || []){ const k = normIgPermalink(sp && sp.permalink); if (k && sp.image) byPermalink.set(k, sp.image); }
+    for (const p of posts){ if (p && !p.image){ const img = byPermalink.get(normIgPermalink(p.permalink)); if (img) p.image = img; } }
+  } catch(e){ /* seed unreadable — leave the stored posts exactly as they are */ }
+}
 async function loadState(){
   if (state) return state;
   if (pool){
     await pool.query('CREATE TABLE IF NOT EXISTS app_state(id INT PRIMARY KEY, doc JSONB NOT NULL)');
     const q = await pool.query('SELECT doc FROM app_state WHERE id=1');
-    if (q.rows.length) { state = q.rows[0].doc; return state; }
+    if (q.rows.length) { state = q.rows[0].doc; backfillInstagramImages(state); return state; }
     state = seedState();
     await pool.query('INSERT INTO app_state(id, doc) VALUES(1, $1)', [JSON.stringify(state)]);
     return state;
   }
-  try { state = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
+  try { state = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); backfillInstagramImages(state); }
   catch(e){ state = seedState(); saveState(); }
   return state;
 }
@@ -215,7 +237,13 @@ function localBusinessLd(hours){
 /* ---------- ads ---------- */
 function adsConfig(){
   const stored = (state.settings && state.settings.ads) || {};
-  return { enabled: !!stored.enabled, clientId: stored.clientId || ADSENSE_ENV,
+  /* enabled: the ADS_ENABLED env var wins whenever it is set (to any
+     value) — it is the switch flipped on the host, and a state document
+     persisted before it was set must not override it. The stored staff
+     setting only applies when the env var is absent entirely.
+     clientId / slotId keep the stored → env → code-fallback chain. */
+  const enabled = process.env.ADS_ENABLED !== undefined ? ADS_ENABLED_ENV : !!stored.enabled;
+  return { enabled, clientId: stored.clientId || ADSENSE_ENV,
     slotId: stored.slotId || ADSENSE_SLOT_ENV || ADSENSE_SLOT_FALLBACK };
 }
 function adSlotHtml(req, cls = ''){

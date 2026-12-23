@@ -18,8 +18,15 @@ const IMPORT_TOKEN = process.env.IMPORT_TOKEN || '';
 /* AdSense: publisher ca-pub-5391260860854460. ADS_ENABLED=false hides every
    slot site-wide (nothing rendered, script never loads) until Rob confirms
    the account status and flips it on. Staff → Events Directory & Ads holds
-   the same settings (enabled / publisher ID / slot ID) and wins over env. */
+   the same settings (enabled / publisher ID / slot ID) and wins over env.
+   Slot ID resolution mirrors the publisher ID: staff setting first, then
+   ADSENSE_SLOT_ID, then a code-level fallback to the account's existing
+   directory/What's On display unit (9314094562) — so ads switched on with
+   no slot saved still render, and clearing the staff field falls back
+   instead of silently breaking the slots. */
 const ADSENSE_ENV = (process.env.ADSENSE_CLIENT_ID || 'ca-pub-5391260860854460').trim();
+const ADSENSE_SLOT_ENV = (process.env.ADSENSE_SLOT_ID || '').trim();
+const ADSENSE_SLOT_FALLBACK = '9314094562';
 const ADS_ENABLED_ENV = /^(1|true|yes|on)$/i.test((process.env.ADS_ENABLED || '').trim());
 const GA_MEASUREMENT_ID = (process.env.GA_MEASUREMENT_ID || '').trim();
 
@@ -61,6 +68,7 @@ function seedState(){
   return {
     events: eventsSeed.events, regulars: eventsSeed.regulars, hours: eventsSeed.hours,
     directory: directorySeed, directoryUpdatedAt: '22 December 2026',
+    merch: [],
     instagram: igSeed,
     enquiries: [], bookings: [], loyaltyMembers: [], stampLog: [],
     patronSubscriptions: [], coffeeVouchers: [],
@@ -205,7 +213,11 @@ function localBusinessLd(hours){
 }
 
 /* ---------- ads ---------- */
-function adsConfig(){ return state.settings.ads; }
+function adsConfig(){
+  const stored = (state.settings && state.settings.ads) || {};
+  return { enabled: !!stored.enabled, clientId: stored.clientId || ADSENSE_ENV,
+    slotId: stored.slotId || ADSENSE_SLOT_ENV || ADSENSE_SLOT_FALLBACK };
+}
 function adSlotHtml(req, cls = ''){
   const cfg = adsConfig();
   if (!cfg.enabled) return ''; /* slots hidden site-wide until switched on */
@@ -215,7 +227,7 @@ function adSlotHtml(req, cls = ''){
 }
 
 /* ---------- layout ---------- */
-const NAV = [['Our Events', '/events'], ['Events Directory', '/directory'], ['Gallery', '/gallery'], ['Loyalty', '/loyalty'], ['Book', '/book'], ['Patron', '/patrons'], ['Visit', '/visit']];
+const NAV = [['Our Events', '/events'], ['Events Directory', '/directory'], ['Gallery', '/gallery'], ['Merch', '/merch'], ['Loyalty', '/loyalty'], ['Book', '/book'], ['Patron', '/patrons'], ['Visit', '/visit']];
 function layout(req, { title, desc, path: p, body, jsonLd, robots, noTag }){
   const consent = consentOf(req);
   const cfg = adsConfig();
@@ -246,7 +258,7 @@ ${lds.map(ld => `<script type="application/ld+json">${JSON.stringify(ld)}</scrip
 <nav class="main-nav" aria-label="Main">${NAV.map(([label, href]) => `<a href="${href}"${p === href ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>
 <a class="btn btn-dark head-cta" href="${VENUE.graffUrl}">Graff Caff ↗</a>
 </div>
-<nav class="head-pills wrap" aria-label="More pages">${[['Our Events', '/events'], ['Events Directory', '/directory'], ['Gallery', '/gallery'], ['Patron', '/patrons'], ['Loyalty', '/loyalty']].map(([label, href]) => `<a href="${href}"${p === href ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>
+<nav class="head-pills wrap" aria-label="More pages">${[['Our Events', '/events'], ['Events Directory', '/directory'], ['Gallery', '/gallery'], ['Merch', '/merch'], ['Patron', '/patrons'], ['Loyalty', '/loyalty']].map(([label, href]) => `<a href="${href}"${p === href ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>
 </header>
 <main id="main">${body}</main>
 <footer class="site-foot"><div class="wrap foot-grid">
@@ -293,11 +305,19 @@ function ownEventCard(e){
 ${e.blurb ? `<p>${esc(e.blurb)}</p>` : ''}</div></article>`;
 }
 function instagramSection(ig){
-  const posts = (ig.posts || []).map(post => `<article class="ig-card">
+  const posts = (ig.posts || []).map(post => {
+    if (post.image){
+      return `<a class="ig-tile" href="${esc(post.permalink)}" aria-label="${esc(post.title)} — on Instagram">
+<img src="${esc(post.image)}" alt="${esc(post.title)}" loading="lazy">
+${post.mediaType === 'reel' ? '<span class="ig-kind ig-reel">Reel</span>' : ''}
+<span class="ig-cap"><strong>${esc(post.title)}</strong><span class="ig-meta">${esc(fmtDate(post.postedDate))}${post.likes != null ? ` · ♥ ${post.likes}` : ''}</span></span></a>`;
+    }
+    return `<article class="ig-card">
 <p class="ig-top"><strong>${esc(post.title)}</strong> <span class="ig-kind">${post.mediaType === 'reel' ? 'Reel' : 'Post'}</span></p>
 <p class="ig-meta">${esc(fmtDate(post.postedDate))}${post.likes != null ? ` · ♥ ${post.likes}` : ''}</p>
 <p>${esc(post.excerpt)}</p>
-<p><a href="${esc(post.permalink)}">${post.mediaType === 'reel' ? 'Watch on Instagram' : 'View on Instagram'} ↗</a></p></article>`).join('');
+<p><a href="${esc(post.permalink)}">${post.mediaType === 'reel' ? 'Watch on Instagram' : 'View on Instagram'} ↗</a></p></article>`;
+  }).join('');
   return `<section class="wrap section"><div class="sec-head"><div><h2>On the Gram</h2><p class="scrawl">straight off the walls &amp; the stage</p></div>
 <a class="btn btn-pink" href="${VENUE.instagram}">Follow @ink.gallery.wales ↗</a></div>
 <div class="ig-grid">${posts || '<p>The feed\'s having a lie-down — see everything on Instagram instead.</p>'}</div>
@@ -325,7 +345,7 @@ function homePage(req, res){
 <h1 class="hero-title"><img src="/ink-logo.png" alt="" aria-hidden="true" class="hero-logo hero-logo-m"><span class="sr-only">ink. Art Gallery &amp; Lounge</span></h1>
 <p class="scrawl hero-scrawl">art gallery &amp; lounge</p>
 <p class="hero-text">Gigs, hardcore, jazz, open mics and art on every wall — a lounge bar with a gallery's heart at 7 Abergele Road.</p>
-<p class="hero-btns"><a class="btn btn-dark" href="/events">Our Events →</a> <a class="btn btn-white" href="/book">Book a table</a> <a class="btn btn-yellow" href="${VENUE.graffUrl}">Order Graff Caff</a></p>
+<p class="hero-btns"><a class="btn btn-dark" href="/events">Our Events →</a> <a class="btn btn-pink" href="/patrons">Become a Patron</a> <a class="btn btn-white" href="/book">Book a table</a> <a class="btn btn-yellow" href="${VENUE.graffUrl}">Order Graff Caff</a></p>
 </div>
 <img src="/ink-logo.png" alt="" aria-hidden="true" class="hero-logo hero-logo-d">
 </div></section>
@@ -475,6 +495,36 @@ ${form('printing', 'Printing enquiry', 'posters, prints, the lot', 'What do you 
 <div class="sec-head"><div><h2>The team</h2><p class="scrawl">the faces behind the bar</p></div></div>
 <div class="team-grid">${TEAM.map(([n, role, blurb]) => `<div class="card team-card"><p class="initials" aria-hidden="true">${esc(n.split(' ').map(w => w[0]).join(''))}</p><h3>${esc(n)}</h3><p class="role">${esc(role)}</p><p>${esc(blurb)}</p></div>`).join('')}</div></section>`;
   res.send(layout(req, { title: 'The gallery | ink. Art Gallery & Lounge', desc: 'ink. is a working gallery inside a lounge bar in Colwyn Bay — local artists, changing exhibitions, printing in-house. Exhibit with us or ask about printing.', path: '/gallery', body }));
+}
+
+/* ---------- merch (Printful-led, apparel first) ----------
+   Products are staff-managed records. There is NO checkout on this site:
+   the Buy button links out to the product's Printful page, where the
+   order is placed and paid for. Fulfilment: printed to order by Printful
+   in the UK (Wolverhampton), posted straight to the customer — ink.
+   holds no stock. A product with no Printful link yet sells at the bar. */
+const MERCH_CATEGORIES = ['Tee', 'Hoodie', 'Sweatshirt', 'Cap', 'Tote', 'Other'];
+function merchList(){ if (!Array.isArray(state.merch)) state.merch = []; return state.merch; }
+function fmtPrice(n){ const v = Number(n) || 0; return '£' + (Number.isInteger(v) ? String(v) : v.toFixed(2)); }
+function merchCard(p){
+  return `<article class="card merch-card">
+${p.imageUrl ? `<img class="merch-img" src="${esc(p.imageUrl)}" alt="${esc(p.name)}">` : `<div class="pattern-head" aria-hidden="true"><span>${esc(p.category)}</span></div>`}
+<h3>${esc(p.name)}</h3>
+<p class="ev-meta"><span class="pill">${esc(p.category)}</span> <span class="price">${esc(fmtPrice(p.price))}</span>${p.soldOut ? ' <span class="pill pill-pink">Sold out</span>' : ''}</p>
+${p.description ? `<p>${esc(p.description)}</p>` : ''}
+${p.soldOut ? '' : (p.printfulUrl ? `<p><a class="btn btn-pink" href="${esc(p.printfulUrl)}" rel="noopener">Buy on Printful ↗</a></p>` : '<p class="small">Available at the bar — ask staff</p>')}
+</article>`;
+}
+function merchPage(req, res){
+  const products = merchList().filter(p => p.active !== false)
+    .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0) || String(a.name).localeCompare(String(b.name)));
+  const body = `<section class="wrap section"><div class="sec-head"><div><h1>Merch</h1><p class="scrawl">wear the walls</p></div></div>
+<p class="lede">ink. tees, hoodies and more — printed to order by Printful here in the UK and posted straight to you. We don't hold stock: you order, they print it in Wolverhampton, it lands on your doorstep.</p>
+${products.length ? `<div class="merch-grid">${products.map(merchCard).join('')}</div>` : `<div class="banner"><span class="pill pill-pink">Merch</span><h2>Merch is coming</h2>
+<p>Our first run of ink. tees and hoodies is being set up right now — printed to order in the UK and posted to your door. Check back soon. In the meantime, merch is also available at the bar — ask staff what's on the rail.</p></div>`}
+<p class="small">Fulfilment: every piece is printed to order by Printful in the UK (Wolverhampton) and posted to you — no stock is held at ink. Orders and payments are handled on Printful's pages; ink. never sees your card details.</p>
+</section>`;
+  res.send(layout(req, { title: 'Merch | ink. Art Gallery & Lounge', desc: 'ink. tees, hoodies and more — printed to order by Printful in the UK (Wolverhampton) and posted to you. No stock held.', path: '/merch', body }));
 }
 
 /* ---------- patrons ---------- */
@@ -839,6 +889,7 @@ function scheduleDailyRefresh(){
 function staffData(req, res){
   res.json({ bookings: state.bookings, enquiries: state.enquiries, events: state.events, regulars: state.regulars, hours: state.hours,
     directory: state.directory, directoryUpdatedAt: state.directoryUpdatedAt,
+    merch: merchList(),
     loyaltyMembers: state.loyaltyMembers, patronSubscriptions: state.patronSubscriptions, coffeeVouchers: state.coffeeVouchers,
     stripe: stripeCfg(), ads: adsConfig(),
     marketingList: [...new Map(state.bookings.filter(b => b.marketing && b.email).map(b => [b.email.toLowerCase(), b.email])).values()] });
@@ -856,10 +907,10 @@ app.use(express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 app.get('/healthz', (req, res) => res.json({ ok: true }));
 app.get('/ads.txt', (req, res) => { const cfg = state ? adsConfig() : { clientId: ADSENSE_ENV }; res.type('text/plain'); res.send(cfg.clientId ? `google.com, ${cfg.clientId.replace(/^ca-/, '')}, DIRECT, f08c47fec0942fa0\n` : '# AdSense publisher ID not set yet\n'); });
 app.get('/robots.txt', (req, res) => { res.type('text/plain'); res.send(`User-agent: *\nAllow: /\nDisallow: /staff\nDisallow: /api/\nSitemap: ${BASE}/sitemap.xml\n`); });
-app.get('/llms.txt', (req, res) => { res.type('text/plain'); res.send(`# ink. Art Gallery & Lounge\n\n> Lounge bar and working art gallery at 7 Abergele Road, Colwyn Bay LL29 7RS. Gigs, open mics, jazz, hardcore nights, art exhibitions and printing.\n\n- Our Events: ${BASE}/events\n- Events Directory (UK-wide, from What's On UK): ${BASE}/directory\n- Gallery: ${BASE}/gallery\n- Patrons: ${BASE}/patrons\n- Book a table: ${BASE}/book\n- Loyalty: ${BASE}/loyalty\n- Visit: ${BASE}/visit\n`); });
+app.get('/llms.txt', (req, res) => { res.type('text/plain'); res.send(`# ink. Art Gallery & Lounge\n\n> Lounge bar and working art gallery at 7 Abergele Road, Colwyn Bay LL29 7RS. Gigs, open mics, jazz, hardcore nights, art exhibitions and printing.\n\n- Our Events: ${BASE}/events\n- Events Directory (UK-wide, from What's On UK): ${BASE}/directory\n- Gallery: ${BASE}/gallery\n- Merch (printed to order by Printful in the UK): ${BASE}/merch\n- Patrons: ${BASE}/patrons\n- Book a table: ${BASE}/book\n- Loyalty: ${BASE}/loyalty\n- Visit: ${BASE}/visit\n`); });
 app.get('/sitemap.xml', (req, res) => {
   const t = todayLondon();
-  const urls = ['/', '/events', '/directory', '/gallery', '/patrons', '/book', '/loyalty', '/visit'];
+  const urls = ['/', '/events', '/directory', '/gallery', '/merch', '/patrons', '/book', '/loyalty', '/visit'];
   const dirUrls = state.directory.filter(l => (l.eventDate || '') >= t).map(l => dirPath(l));
   const body = [...urls, ...dirUrls].map(u => `<url><loc>${BASE}${u}</loc></url>`).join('');
   res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`);
@@ -874,6 +925,7 @@ app.get('/directory/submit', directorySubmitPage);
 app.post('/directory/submit', postDirectorySubmit);
 app.get('/gallery', galleryPage);
 app.post('/enquire', postEnquire);
+app.get('/merch', merchPage);
 app.get('/patrons', patronsPage);
 app.get('/patrons/checkout', patronsCheckoutPage);
 app.post('/patrons/checkout', postPatronCheckout);
@@ -975,6 +1027,22 @@ app.post('/api/staff/directory', requireStaff, (req, res) => {
   if (!clean.name || !clean.eventDate) return res.status(400).json({ error: 'Name and date needed.' });
   if (b.id){ const ex = state.directory.find(x => x.id === b.id); if (ex) Object.assign(ex, clean); }
   else state.directory.push({ id: state.directory.reduce((m, l) => Math.max(m, l.id || 0), 0) + 1, ...clean });
+  saveState(); res.json({ ok: true });
+});
+app.post('/api/staff/merch', requireStaff, (req, res) => {
+  const b = req.body || {};
+  const list = merchList();
+  if (b.delete){ const i = list.findIndex(x => x.id === b.id); if (i >= 0) list.splice(i, 1); saveState(); return res.json({ ok: true }); }
+  const price = Number(b.price);
+  const clean = { name: String(b.name || '').slice(0, 160), description: String(b.description || '').slice(0, 1000),
+    price: isFinite(price) ? Math.max(0, Math.round(price * 100) / 100) : NaN,
+    category: MERCH_CATEGORIES.includes(b.category) ? b.category : 'Other',
+    imageUrl: cleanUrl(b.imageUrl || ''), printfulUrl: cleanUrl(b.printfulUrl || ''),
+    soldOut: !!b.soldOut, active: b.active === undefined ? true : !!b.active,
+    sortOrder: parseInt(b.sortOrder, 10) || 0 };
+  if (!clean.name || !isFinite(clean.price)) return res.status(400).json({ error: 'Name and price needed.' });
+  if (b.id){ const ex = list.find(x => x.id === b.id); if (ex) Object.assign(ex, clean); }
+  else list.push({ id: list.reduce((m, p) => Math.max(m, p.id || 0), 0) + 1, ...clean });
   saveState(); res.json({ ok: true });
 });
 app.post('/api/staff/ads', requireStaff, (req, res) => {

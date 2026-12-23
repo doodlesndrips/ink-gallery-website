@@ -33,6 +33,7 @@ async function main(){
     let r = await get('/');
     check('home renders with hero copy', r.status === 200 && r.text.includes('a lounge bar with a gallery') && r.text.includes('Our Events'));
     check('home has LocalBusiness JSON-LD', r.text.includes('BarOrPub'));
+    check('home Instagram section renders image tiles with local /ig/ paths', r.text.includes('class="ig-tile"') && r.text.includes('src="/ig/ig-1.jpg"') && r.text.includes('src="/ig/ig-8.jpg"') && !r.text.includes('scontent.cdninstagram.com'));
     check('home has no AI/placeholder dir ads while ADS off', !r.text.includes('adsbygoogle'));
     r = await get('/events');
     check('Our Events lists seeded events + regulars', r.text.includes('BSL Morning meet') && r.text.includes('Hardcore with NWHC'));
@@ -111,6 +112,63 @@ async function main(){
     check('directory import replaces imports, keeps staff-added', j.status === 200 && j.json.kept >= 1 && j.json.added === 1);
     r = await get('/directory?q=Staff%20Added');
     check('staff-added listing survives import', r.text.includes('Staff Added Gig'));
+
+    /* hero CTA order: Our Events / Become a Patron / Book a table / Order Graff Caff */
+    r = await get('/');
+    const hb = r.text.indexOf('hero-btns');
+    const heroSeg = hb >= 0 ? r.text.slice(hb, hb + 700) : '';
+    check('hero CTA order has Become a Patron second', heroSeg.indexOf('Our Events') >= 0 && heroSeg.indexOf('Our Events') < heroSeg.indexOf('Become a Patron') && heroSeg.indexOf('Become a Patron') < heroSeg.indexOf('Book a table') && heroSeg.indexOf('Book a table') < heroSeg.indexOf('Order Graff Caff'));
+    check('Become a Patron hero button links to /patrons', heroSeg.includes('href="/patrons">Become a Patron'));
+
+    /* merch: holding state with zero products, nav link, Printful note */
+    r = await get('/merch');
+    check('merch page renders holding state with no products', r.status === 200 && r.text.includes('Merch is coming') && r.text.includes('tees and hoodies'));
+    check('merch page states Printful UK fulfilment', r.text.includes('Printful') && r.text.includes('Wolverhampton') && r.text.includes('no stock is held'));
+    check('merch linked in nav', r.text.includes('href="/merch"'));
+
+    /* merch staff CRUD: auth gate, create, rendering rules, edit, delete */
+    j = await post('/api/staff/merch', { name: 'Nope', price: 10 });
+    check('staff merch refused without token', j.status === 401);
+    j = await post('/api/staff/merch', { name: 'ink. Logo Tee', price: 25, category: 'Tee', description: 'Black tee, pink logo.' }, { 'x-staff-token': tok });
+    check('staff can add a merch product', j.status === 200);
+    r = await get('/merch');
+    check('product with no buy link shows at-the-bar fallback, no dead button', r.text.includes('ink. Logo Tee') && r.text.includes('£25') && r.text.includes('Available at the bar') && !r.text.includes('Buy on Printful'));
+    check('holding section gone once a product is live', !r.text.includes('Merch is coming'));
+    let sd = await fetch(BASE + '/api/staff/data', { headers: { 'x-staff-token': tok } }).then(x => x.json());
+    const tee = (sd.merch || []).find(p => p.name === 'ink. Logo Tee');
+    check('staff data includes merch records', !!tee);
+    j = await post('/api/staff/merch', { id: tee.id, name: 'ink. Logo Tee', price: 25, category: 'Tee', description: 'Black tee, pink logo.', printfulUrl: 'https://www.printful.com/product/test-tee' }, { 'x-staff-token': tok });
+    r = await get('/merch');
+    check('product with Printful link shows Buy on Printful', j.status === 200 && r.text.includes('Buy on Printful') && r.text.includes('printful.com/product/test-tee'));
+    j = await post('/api/staff/merch', { name: 'ink. Hoodie', price: 45, category: 'Hoodie', soldOut: true, printfulUrl: 'https://www.printful.com/product/test-hoodie' }, { 'x-staff-token': tok });
+    r = await get('/merch');
+    check('sold-out product shows badge and no buy button', r.text.includes('ink. Hoodie') && r.text.includes('Sold out') && !r.text.includes('printful.com/product/test-hoodie'));
+    j = await post('/api/staff/merch', { name: 'Hidden Cap', price: 20, category: 'Cap', active: false }, { 'x-staff-token': tok });
+    r = await get('/merch');
+    check('inactive product is not shown publicly', j.status === 200 && !r.text.includes('Hidden Cap'));
+    sd = await fetch(BASE + '/api/staff/data', { headers: { 'x-staff-token': tok } }).then(x => x.json());
+    const hoodie = (sd.merch || []).find(p => p.name === 'ink. Hoodie');
+    j = await post('/api/staff/merch', { id: hoodie.id, delete: true }, { 'x-staff-token': tok });
+    r = await get('/merch');
+    check('deleted product disappears from merch page', j.status === 200 && !r.text.includes('ink. Hoodie'));
+
+    /* ads fallback: enabled with no stored slotId renders the fallback unit
+       (9314094562) once consent is accepted; staff slot overrides; clearing
+       the staff field falls back again; no consent -> no ad code at all */
+    j = await post('/api/staff/ads', { enabled: true, clientId: 'ca-pub-5391260860854460', slotId: '' }, { 'x-staff-token': tok });
+    check('staff can enable ads with the slot field cleared', j.status === 200 && j.json.ads.slotId === '');
+    r = await get('/directory', { cookie: 'ink_consent=accepted' });
+    check('directory renders fallback AdSense slot 9314094562 with consent accepted', r.text.includes('class="adsbygoogle"') && r.text.includes('data-ad-slot="9314094562"') && r.text.includes('data-ad-client="ca-pub-5391260860854460"'));
+    r = await get('/directory');
+    check('ads stay consent-gated: no adsbygoogle without consent', !r.text.includes('class="adsbygoogle"'));
+    j = await post('/api/staff/ads', { enabled: true, clientId: 'ca-pub-5391260860854460', slotId: '1234567890' }, { 'x-staff-token': tok });
+    r = await get('/directory', { cookie: 'ink_consent=accepted' });
+    check('staff slot ID overrides the fallback', r.text.includes('data-ad-slot="1234567890"') && !r.text.includes('data-ad-slot="9314094562"'));
+    j = await post('/api/staff/ads', { enabled: true, clientId: 'ca-pub-5391260860854460', slotId: '' }, { 'x-staff-token': tok });
+    r = await get('/directory', { cookie: 'ink_consent=accepted' });
+    check('clearing the staff slot falls back to 9314094562 again', r.text.includes('data-ad-slot="9314094562"'));
+    j = await post('/api/staff/ads', { enabled: false, clientId: '', slotId: '' }, { 'x-staff-token': tok });
+    check('ads settings restored to off afterwards', j.status === 200 && j.json.ads.enabled === false);
 
     /* staff page served + noindex */
     const staffPage = await fetch(BASE + '/staff');

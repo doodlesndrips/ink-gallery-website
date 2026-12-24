@@ -62,6 +62,28 @@
       });
     }
   }
+  /* Ad slots: never leave an empty dashed box on show. Real slots are
+     collapsed whenever AdSense reports them unfilled (and restored if a
+     late fill arrives); if AdSense never reports a fill at all — blocked
+     or failed script — the slot collapses once the load window passes.
+     The pre-consent placeholder variant is hidden by CSS, as it can
+     never fill in the current view. */
+  document.querySelectorAll('.ad ins.adsbygoogle').forEach(function(ins){
+    var box = ins.closest ? ins.closest('.ad') : null;
+    if (!box) return;
+    function apply(){
+      var status = ins.getAttribute('data-ad-status');
+      if (status === 'filled') box.classList.remove('ad-unfilled');
+      else if (status === 'unfilled') box.classList.add('ad-unfilled');
+    }
+    apply();
+    if (window.MutationObserver)
+      new MutationObserver(apply).observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
+    setTimeout(function(){
+      if (ins.getAttribute('data-ad-status') !== 'filled' && !ins.querySelector('iframe'))
+        box.classList.add('ad-unfilled');
+    }, 5000);
+  });
   /* Book form: the email field only exists when the marketing box is ticked. */
   var mk = document.getElementById('bk-marketing'), row = document.getElementById('bk-email-row');
   if (mk && row){

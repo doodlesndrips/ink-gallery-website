@@ -238,3 +238,8 @@ img{max-width:100%}
 .install-text{margin:0;font-weight:600;max-width:600px}
 .install-help{flex-basis:100%;margin:4px 0 0;font-size:.92rem}
 .install-dismiss{position:absolute;top:4px;right:8px;background:none;border:none;color:var(--cream);font-size:1.5rem;line-height:1;padding:6px;cursor:pointer}
+
+/* Ad slots: no empty boxes — the pre-consent placeholder never renders,
+   and app.js collapses real slots AdSense leaves unfilled. */
+.ad.placeholder{display:none}
+.ad.ad-unfilled{display:none !important}

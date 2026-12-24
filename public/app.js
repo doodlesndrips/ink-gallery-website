@@ -14,6 +14,54 @@
     document.getElementById('consent-accept').addEventListener('click', function(){ choose('accepted'); });
     document.getElementById('consent-reject').addEventListener('click', function(){ choose('rejected'); });
   }
+  /* PWA: register the service worker (shell/static caching only; pages
+     stay network-first inside the worker itself). */
+  if ('serviceWorker' in navigator){
+    window.addEventListener('load', function(){
+      navigator.serviceWorker.register('/sw.js').catch(function(){});
+    });
+  }
+  /* Install strip: promote adding ink. to the home screen. Hidden for
+     good once the site runs installed (standalone) or the visitor
+     dismisses it; the button fires the real install prompt on
+     Android/Chrome and shows the Share-sheet steps on iOS. */
+  var strip = document.getElementById('install-strip');
+  if (strip){
+    var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+      || window.navigator.standalone === true;
+    var dismissed = false;
+    try { dismissed = window.localStorage.getItem('ink_install_dismissed') === '1'; } catch (e) {}
+    if (!standalone && !dismissed){
+      strip.hidden = false;
+      var deferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', function(e){
+        e.preventDefault();
+        deferredPrompt = e;
+      });
+      window.addEventListener('appinstalled', function(){ strip.hidden = true; });
+      var help = document.getElementById('install-help');
+      document.getElementById('install-btn').addEventListener('click', function(){
+        if (deferredPrompt){
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then(function(choice){
+            if (choice && choice.outcome === 'accepted') strip.hidden = true;
+            deferredPrompt = null;
+          });
+          return;
+        }
+        if (help){
+          var isIOS = /iphone|ipad|ipod/i.test(window.navigator.userAgent)
+            || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+          if (!isIOS) help.innerHTML = 'Use your browser&rsquo;s menu and choose <strong>Install app</strong> or <strong>Add to Home screen</strong> — ink. then sits on your phone like an app.';
+          help.hidden = false;
+        }
+      });
+      document.getElementById('install-dismiss').addEventListener('click', function(){
+        strip.hidden = true;
+        try { window.localStorage.setItem('ink_install_dismissed', '1'); } catch (e) {}
+      });
+    }
+  }
   /* Book form: the email field only exists when the marketing box is ticked. */
   var mk = document.getElementById('bk-marketing'), row = document.getElementById('bk-email-row');
   if (mk && row){

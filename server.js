@@ -275,6 +275,12 @@ ${robots ? `<meta name="robots" content="${esc(robots)}">` : ''}
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${OG_IMAGE}">
 <meta name="theme-color" content="#ff2e88">
 <link rel="icon" href="/ink-logo.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ink.">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800;900&family=Archivo+Black&family=Permanent+Marker&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">${adsenseHead}${gaHead}
@@ -304,6 +310,14 @@ ${lds.map(ld => `<script type="application/ld+json">${JSON.stringify(ld)}</scrip
 <p class="small"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="/staff">Staff login</a></p>
 </div>
 </div></footer>
+<section id="install-strip" class="install-strip" hidden>
+<div class="wrap install-in">
+<p class="install-text">Stay in the know — add ink. to your home screen for gigs, events and updates, straight from your phone.</p>
+<button type="button" id="install-btn" class="btn btn-pink">Add to home screen</button>
+<p id="install-help" class="install-help" hidden>Tap your browser&rsquo;s <strong>Share</strong> button, then <strong>Add to Home Screen</strong> — ink. then sits on your phone like an app.</p>
+</div>
+<button type="button" id="install-dismiss" class="install-dismiss" aria-label="Dismiss">&times;</button>
+</section>
 <nav class="mobile-nav" aria-label="Mobile">${[['Home', '/'], ['Our Events', '/events'], ['Stamps', '/loyalty'], ['Book', '/book'], ['Visit', '/visit']].map(([label, href]) => `<a href="${href}"${p === href ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>
 <div id="cookie-banner" class="cookie-banner" role="region" aria-label="Cookie consent" hidden>
 <p>We use cookies to remember your choices; advertising and analytics cookies only run with your consent. <a href="/cookies">Cookies</a></p>

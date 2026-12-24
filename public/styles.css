@@ -230,3 +230,11 @@ img{max-width:100%}
 @media (prefers-reduced-motion:reduce){
   *{transition:none !important;animation:none !important}
 }
+
+/* Install strip (PWA home-screen promotion) */
+.install-strip{position:relative;background:var(--ink2);color:var(--cream);border-top:3px solid var(--pink);padding:18px 20px 20px}
+.install-strip[hidden]{display:none}
+.install-in{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 20px;text-align:center}
+.install-text{margin:0;font-weight:600;max-width:600px}
+.install-help{flex-basis:100%;margin:4px 0 0;font-size:.92rem}
+.install-dismiss{position:absolute;top:4px;right:8px;background:none;border:none;color:var(--cream);font-size:1.5rem;line-height:1;padding:6px;cursor:pointer}
